@@ -10,3 +10,9 @@
 # avviato da /etc/init.d/S49ntpd.
 CONFIG_NTPD=y
 CONFIG_FEATURE_NTPD_CONF=y
+
+# History di ash salvata in ~/.ash_history dopo ogni comando, non solo
+# all'"exit": il busybox.config di Buildroot accende SAVE_ON_EXIT e sulla
+# SoM la sessione finisce quasi sempre con un reset o togliendo
+# alimentazione, cosi' la history non arrivava mai in flash.
+# CONFIG_FEATURE_EDITING_SAVE_ON_EXIT is not set

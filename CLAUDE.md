@@ -43,7 +43,8 @@ external/
     linux.fragment                          dopo quello FTVOGUE: EEPROM_AT24, smsc95xx, usbmon
     uboot.fragment                          dopo quello FTVOGUE: console uart0 (CONS_INDEX=1), bootcmd con il DTB EGARE
     uboot/suniv-f1c200s-egare-u-boot.dtsi   accodato al DT U-Boot Lctech: serial0 = uart0
-    busybox.fragment                        dopo quello FTVOGUE: ntpd di BusyBox (CONFIG_NTPD, FEATURE_NTPD_CONF)
+    busybox.fragment                        dopo quello FTVOGUE: ntpd di BusyBox (CONFIG_NTPD, FEATURE_NTPD_CONF),
+                                            history di ash salvata dopo ogni comando (niente SAVE_ON_EXIT)
     rootfs_overlay/                         /etc/ntp.conf, /etc/init.d/S49ntpd, hook udhcpc che riavvia ntpd,
                                             /etc/init.d/S00fakeclock (ora salvata in /var/lib/fakeclock, al posto dell'RTC)
     post-build.sh                           scrive in /var/lib/fakeclock la data della build
@@ -265,6 +266,7 @@ rompe in silenzio senza bisogno di artefatti.
 | EGARE: `curl: (1) Protocol "https" not supported` | libcurl costruita senza backend TLS (OpenSSL tolto dal defconfig): sezione 13c di check |
 | EGARE: `unable to get local issuer certificate` con l'ora giusta | server con una CA privata (es. `test.mosquitto.org:8883`): va passata la sua CA (`-CAfile`, `--cafile`); se fallisce anche un sito pubblico, manca il bundle CA (`BR2_PACKAGE_CA_CERTIFICATES`, sezione 13c di check) |
 | EGARE: `eth0` senza indirizzo dopo il boot | nessun server DHCP raggiungibile (`udhcpc` resta in background e ritenta), o `iface eth0 inet dhcp` assente in `/etc/network/interfaces` (sezione 13b) |
+| EGARE: history della shell persa dopo un riavvio | `FEATURE_EDITING_SAVE_ON_EXIT` attivo: si salva solo con `exit` (sezione 13b di check); gli ultimi secondi prima di un taglio di corrente si perdono comunque senza `sync` |
 | `som-id: write rejected by the EEPROM` o `read-back differs` | pin WP dell'EEPROM alto (docs/EEPROM-ID.md) |
 | `rootfs: manca /boot/zImage` in `make check` | `BR2_LINUX_KERNEL_INSTALL_TARGET` attivato dopo la build del kernel: `make linux-reinstall && make` |
 | `rootfs: manca /usr/bin/openssl` in `make check` | `BR2_PACKAGE_LIBOPENSSL_BIN` attivato dopo la build: è un'opzione del configure (`no-apps`), `reinstall` non basta: `make libopenssl-reconfigure && make` |

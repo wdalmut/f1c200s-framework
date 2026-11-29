@@ -524,6 +524,17 @@ if [ "$DTB_NAME" = suniv-f1c200s-egare.dtb ]; then
 		&& pass "rootfs: ntpd salva l'ora con S00fakeclock (-S)" \
 		|| fail "rootfs: S49ntpd non passa -S S00fakeclock a ntpd: l'ora si salva solo allo spegnimento"
 
+	# --- 13b, segue: history di ash scritta dopo ogni comando ----------------
+	# Con SAVE_ON_EXIT (default di Buildroot) ~/.ash_history si scrive solo
+	# all'"exit": dopo un reset o senza alimentazione la history sparisce.
+	if [ -n "$bbcfg" ]; then
+		grep -qx '# CONFIG_FEATURE_EDITING_SAVE_ON_EXIT is not set' "$bbcfg" \
+			&& pass "busybox: history di ash salvata dopo ogni comando" \
+			|| fail "busybox: SAVE_ON_EXIT attivo, la history si perde senza exit (busybox.fragment EGARE; make busybox-reconfigure)"
+	else
+		skip "config di BusyBox non trovata: SAVE_ON_EXIT non verificato"
+	fi
+
 	# --- 13c. EGARE: curl con TLS e certificati CA ---------------------------
 	# Due rotture silenziose: se OpenSSL sparisce dal defconfig, la choice
 	# del backend TLS di libcurl ripiega su "None" e curl si costruisce lo
