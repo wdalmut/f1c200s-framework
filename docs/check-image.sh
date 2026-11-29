@@ -297,6 +297,21 @@ for f in zImage "$DTB_NAME"; do
 	[ -f "$tgt/$f" ] && pass "rootfs: /boot/$f" || fail "rootfs: manca /boot/$f"
 done
 
+# --- 11b. BusyBox: .gz trasparente e tar autodetect (busybox.fragment base) --
+# Il busybox.config di Buildroot lo spegne: senza, "tar xzf" risponde
+# "invalid option -- 'z'". Un fragment toccato senza busybox-reconfigure
+# lascia il .config vecchio e la build non se ne accorge.
+bbcfg="$(ls "$BUILD"/busybox-*/.config 2>/dev/null | head -n1)"
+if [ -n "$BUILD" ] && [ -n "$bbcfg" ]; then
+	for o in FEATURE_SEAMLESS_GZ FEATURE_TAR_AUTODETECT; do
+		grep -qx "CONFIG_$o=y" "$bbcfg" \
+			&& pass "busybox: CONFIG_$o=y" \
+			|| fail "busybox: atteso CONFIG_$o=y (busybox.fragment base; make busybox-reconfigure)"
+	done
+else
+	skip "config di BusyBox non trovata: SEAMLESS_GZ e TAR_AUTODETECT non verificati"
+fi
+
 # --- 12. EGARE: EEPROM M24C02 su i2c0 ----------------------------------------
 # Il DTS EGARE attiva i2c0 su PE11/PE12 con la EEPROM a 0x50; senza
 # EEPROM_AT24 il nodo c'e' ma /sys/bus/i2c/devices/0-0050/eeprom no.

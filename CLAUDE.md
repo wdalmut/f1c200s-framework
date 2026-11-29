@@ -33,6 +33,7 @@ external/
   board/ftvogue-f1c200s/
     linux.fragment                          opzioni kernel sopra sunxi_defconfig
     uboot.fragment                          opzioni U-Boot sopra lctech_pi_f1c200s_defconfig
+    busybox.fragment                        opzioni BusyBox comuni (tar -z e autodetect .gz)
     genimage.cfg                            layout dell'immagine SD
     patches/uboot/                          patch SPL SPI NAND (serie Icenowy, portata)
     patches/linux/                          FIFO MUSB suniv: solo EP1-EP3, entro 4 KiB
@@ -42,7 +43,7 @@ external/
     linux.fragment                          dopo quello FTVOGUE: EEPROM_AT24, smsc95xx, usbmon
     uboot.fragment                          dopo quello FTVOGUE: console uart0 (CONS_INDEX=1), bootcmd con il DTB EGARE
     uboot/suniv-f1c200s-egare-u-boot.dtsi   accodato al DT U-Boot Lctech: serial0 = uart0
-    busybox.fragment                        ntpd di BusyBox (CONFIG_NTPD, FEATURE_NTPD_CONF)
+    busybox.fragment                        dopo quello FTVOGUE: ntpd di BusyBox (CONFIG_NTPD, FEATURE_NTPD_CONF)
     rootfs_overlay/                         /etc/ntp.conf, /etc/init.d/S49ntpd, hook udhcpc che riavvia ntpd
     genimage.cfg                            copia FTVOGUE con il DTB EGARE
     readme.txt
@@ -169,6 +170,7 @@ make distclean              # cancella output/, .config E ANCHE la cache dl/
 | Cambiare il DT di U-Boot EGARE | `board/egare-f1c200s/uboot/suniv-f1c200s-egare-u-boot.dtsi` — Buildroot lo copia in `arch/arm/dts/` a ogni build di U-Boot | `make O=output-egare uboot-rebuild && make O=output-egare` |
 | EGARE: DHCP all'avvio su un'altra interfaccia (o toglierlo) | `BR2_SYSTEM_DHCP` nel defconfig EGARE | `make O=output-egare ifupdown-scripts-reinstall && make O=output-egare` |
 | EGARE: server NTP | `board/egare-f1c200s/rootfs_overlay/etc/ntp.conf` (righe `server`) | `make O=output-egare` |
+| Applet BusyBox per entrambe le board | `board/ftvogue-f1c200s/busybox.fragment` | `make busybox-reconfigure && make` (e lo stesso con `O=output-egare`) |
 | EGARE: applet BusyBox | `board/egare-f1c200s/busybox.fragment` | `make O=output-egare busybox-reconfigure && make O=output-egare` |
 | EGARE: pacchetti TLS (OpenSSL, CA, curl) | `make O=output-egare menuconfig` | `make O=output-egare savedefconfig && make O=output-egare` |
 | Cambiare qualcosa solo per la EGARE | `board/egare-f1c200s/` (DTS, fragment applicati dopo quelli FTVOGUE) | stesso flusso, con `O=output-egare` |
@@ -218,7 +220,8 @@ contenuto della FAT, `CONS_INDEX` della board e stessa UART in SPL, U-Boot e
 kernel, DRAM 64 MB, kernel ARMv5/`suniv`,
 assenza di `sf read` nel `bootcmd`, `bootcmd` davvero compilato in
 `u-boot.bin`, `model` del DTB; per la NAND: patch SPL applicate, U-Boot che
-non sfora in UBI, geometria di `rootfs.ubi`, kernel e DTB in `/boot`. Aggiungi un controllo qui ogni volta che scopri
+non sfora in UBI, geometria di `rootfs.ubi`, kernel e DTB in `/boot`;
+`FEATURE_SEAMLESS_GZ` e `FEATURE_TAR_AUTODETECT` nel `.config` di BusyBox. Aggiungi un controllo qui ogni volta che scopri
 un guasto silenzioso nuovo.
 
 La CI (`.github/workflows/checks.yml`) non costruisce: verifica solo ciò che si

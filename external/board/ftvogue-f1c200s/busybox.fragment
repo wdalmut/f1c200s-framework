@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Corley S.r.l.
+#
+# Frammento base sopra package/busybox/busybox.config di Buildroot: vale per
+# la FTVOGUE e per la EGARE, che applica il suo busybox.fragment dopo questo.
+#
+# .gz trasparente per tar (-z), rpm, modprobe, man...: il busybox.config di
+# Buildroot lo spegne, e senza "tar xzf" risponde "invalid option -- 'z'".
+# gunzip c'e' gia', il costo e' qualche centinaio di byte.
+CONFIG_FEATURE_SEAMLESS_GZ=y
+# "tar xf file.tar.gz" anche senza -z: tar guarda il magic del file (solo
+# file, non pipe). Buildroot la spegne esplicitamente.
+CONFIG_FEATURE_TAR_AUTODETECT=y
