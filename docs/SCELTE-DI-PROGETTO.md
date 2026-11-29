@@ -155,6 +155,28 @@ cose che mancano (server NTP presi dal DHCP con l'opzione 42, statistiche) si
 aggiungono passando a `chrony` quando serviranno. Il fragment e l'overlay
 stanno sotto `board/egare-f1c200s/`: la FTVOGUE non ha rete.
 
+## EGARE: l'ora fra un avvio e l'altro senza RTC
+
+La SoM non ha un RTC, come il Compute Module 4 di Raspberry: lì l'RTC
+(PCF85063A con batteria) sta sulla carrier, e Raspberry Pi OS senza RTC usa
+`fake-hwclock`, che salva l'ora su file e al boot la rimette, solo in
+avanti. `S00fakeclock` fa la stessa cosa in uno script di `rcS`, perché
+Buildroot non ha un pacchetto `fake-hwclock` e quello Debian è uno script
+bash con cron. Al posto del cron c'è `-S` di `ntpd` di BusyBox, che lo
+lancia dopo ogni salto d'ora e ogni 11 minuti: niente `crond` da
+configurare, e il primo salvataggio arriva appena l'ora è giusta. Il file
+contiene secondi dall'epoch invece di una data leggibile, perché il
+confronto "solo in avanti" diventa un `-gt` della shell. Il primo valore è
+la data della build, scritta dal post-build: un valore statico
+nell'overlay invecchierebbe a ogni build.
+
+L'ora resta sbagliata del tempo passato da spenta, ma non torna al 1970:
+basta perché i certificati TLS emessi prima dell'ultimo salvataggio siano
+validi prima della sincronizzazione, e perché i log e i file non abbiano
+date del 1970. Un'ora giusta già dal boot vuole un RTC vero, sulla carrier:
+uno su i2c0 accanto all'EEPROM è un nodo nel DTS e un driver nel
+`linux.fragment` EGARE, e `S00fakeclock` resterebbe come rete di sicurezza.
+
 ## EGARE: TLS con OpenSSL
 
 La EGARE ha OpenSSL e `ca-certificates` fin dalla prima versione del

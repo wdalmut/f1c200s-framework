@@ -44,7 +44,9 @@ external/
     uboot.fragment                          dopo quello FTVOGUE: console uart0 (CONS_INDEX=1), bootcmd con il DTB EGARE
     uboot/suniv-f1c200s-egare-u-boot.dtsi   accodato al DT U-Boot Lctech: serial0 = uart0
     busybox.fragment                        dopo quello FTVOGUE: ntpd di BusyBox (CONFIG_NTPD, FEATURE_NTPD_CONF)
-    rootfs_overlay/                         /etc/ntp.conf, /etc/init.d/S49ntpd, hook udhcpc che riavvia ntpd
+    rootfs_overlay/                         /etc/ntp.conf, /etc/init.d/S49ntpd, hook udhcpc che riavvia ntpd,
+                                            /etc/init.d/S00fakeclock (ora salvata in /var/lib/fakeclock, al posto dell'RTC)
+    post-build.sh                           scrive in /var/lib/fakeclock la data della build
     genimage.cfg                            copia FTVOGUE con il DTB EGARE
     readme.txt
 docs/
@@ -170,6 +172,7 @@ make distclean              # cancella output/, .config E ANCHE la cache dl/
 | Cambiare il DT di U-Boot EGARE | `board/egare-f1c200s/uboot/suniv-f1c200s-egare-u-boot.dtsi` — Buildroot lo copia in `arch/arm/dts/` a ogni build di U-Boot | `make O=output-egare uboot-rebuild && make O=output-egare` |
 | EGARE: DHCP all'avvio su un'altra interfaccia (o toglierlo) | `BR2_SYSTEM_DHCP` nel defconfig EGARE | `make O=output-egare ifupdown-scripts-reinstall && make O=output-egare` |
 | EGARE: server NTP | `board/egare-f1c200s/rootfs_overlay/etc/ntp.conf` (righe `server`) | `make O=output-egare` |
+| EGARE: come si salva l'ora fra un avvio e l'altro | `board/egare-f1c200s/rootfs_overlay/etc/init.d/S00fakeclock`, `-S` in `S49ntpd`, valore iniziale in `board/egare-f1c200s/post-build.sh` | `make O=output-egare` |
 | Applet BusyBox per entrambe le board | `board/ftvogue-f1c200s/busybox.fragment` | `make busybox-reconfigure && make` (e lo stesso con `O=output-egare`) |
 | EGARE: applet BusyBox | `board/egare-f1c200s/busybox.fragment` | `make O=output-egare busybox-reconfigure && make O=output-egare` |
 | EGARE: pacchetti TLS (OpenSSL, CA, curl) | `make O=output-egare menuconfig` | `make O=output-egare savedefconfig && make O=output-egare` |
@@ -257,7 +260,8 @@ rompe in silenzio senza bisogno di artefatti.
 | EGARE: tastiera/mouse sulla USB-A, `hwep alloc failed` | normale: la MUSB suniv ha due slot interrupt, già usati da hub ed Ethernet |
 | EGARE: `lsusb` vede solo il root hub | PE4 (`USB_SEL`) basso o MUSB non in host: hog e `dr_mode` nel DTS EGARE |
 | EGARE: `eth0` con MAC casuale, diverso a ogni avvio | EEPROM vergine o slot ETH0 non valido (`som-id show`), oppure `nvmem-cells`/alias `ethernet0` mancanti nel DTB (sezione 12 di check) |
-| EGARE: `date` nel 1970, `wget`/TLS: `certificate is not yet valid` | niente RTC e `ntpd` non sincronizzato: niente lease su `eth0`, DNS assente, o `S49ntpd` fallito (`ps \| grep ntpd`, sezione 13b di check) |
+| EGARE: `date` indietro, `wget`/TLS: `certificate is not yet valid` | niente RTC e `ntpd` non sincronizzato: niente lease su `eth0`, DNS assente, o `S49ntpd` fallito (`ps \| grep ntpd`, sezione 13b di check) |
+| EGARE: `date` nel 1970 dopo il boot | `S00fakeclock` non ha trovato `/var/lib/fakeclock` valido: al boot `Restoring clock ... FAIL`; file tolto o rootfs senza post-build (sezione 13b di check) |
 | EGARE: `curl: (1) Protocol "https" not supported` | libcurl costruita senza backend TLS (OpenSSL tolto dal defconfig): sezione 13c di check |
 | EGARE: `unable to get local issuer certificate` con l'ora giusta | server con una CA privata (es. `test.mosquitto.org:8883`): va passata la sua CA (`-CAfile`, `--cafile`); se fallisce anche un sito pubblico, manca il bundle CA (`BR2_PACKAGE_CA_CERTIFICATES`, sezione 13c di check) |
 | EGARE: `eth0` senza indirizzo dopo il boot | nessun server DHCP raggiungibile (`udhcpc` resta in background e ritenta), o `iface eth0 inet dhcp` assente in `/etc/network/interfaces` (sezione 13b) |

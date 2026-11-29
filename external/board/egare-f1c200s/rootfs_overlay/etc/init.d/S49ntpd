@@ -2,7 +2,8 @@
 #
 # ntpd di BusyBox (EGARE). Server in /etc/ntp.conf; opzioni aggiuntive in
 # /etc/default/ntpd (NTPD_ARGS). Parte dopo S40network: l'ora iniziale e'
-# il 1970 e il primo scarto oltre 1 s viene corretto con un salto.
+# quella salvata da S00fakeclock (indietro del tempo passato da spenta) e il
+# primo scarto oltre 1 s viene corretto con un salto.
 
 DAEMON="ntpd"
 PIDFILE="/var/run/$DAEMON.pid"
@@ -12,14 +13,21 @@ NTPD_ARGS=""
 # shellcheck source=/dev/null
 [ -r "/etc/default/$DAEMON" ] && . "/etc/default/$DAEMON"
 
+# Con -S ntpd lancia S00fakeclock dopo ogni salto d'ora e ogni 11 minuti,
+# e l'ora salvata sopravvive al riavvio (la SoM non ha un RTC). Fuori da
+# NTPD_ARGS, perche' /etc/default/ntpd non lo tolga per sbaglio.
+FAKECLOCK="/etc/init.d/S00fakeclock"
+
 # ntpd di BusyBox non scrive un pidfile: si lancia in foreground (-n) e lo
 # crea start-stop-daemon, come S50crond di Buildroot.
 start() {
 	printf 'Starting %s: ' "$DAEMON"
+	set --
+	[ -x "$FAKECLOCK" ] && set -- -S "$FAKECLOCK"
 	# shellcheck disable=SC2086 # we need the word splitting
 	start-stop-daemon --start --background --make-pidfile \
 		--pidfile "$PIDFILE" --exec "/usr/sbin/$DAEMON" \
-		-- -n $NTPD_ARGS
+		-- -n "$@" $NTPD_ARGS
 	status=$?
 	if [ "$status" -eq 0 ]; then
 		echo "OK"

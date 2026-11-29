@@ -5,7 +5,8 @@
 # busybox.fragment FTVOGUE, applicato prima di questo.
 #
 # ntpd di BusyBox: la SoM non ha un RTC (il DTS suniv non ne dichiara uno),
-# quindi a ogni avvio l'ora riparte dal 1970 e va presa dalla rete. I server
-# stanno in /etc/ntp.conf (rootfs_overlay), avviato da /etc/init.d/S49ntpd.
+# quindi a ogni avvio l'ora riparte da quella salvata da S00fakeclock e va
+# presa dalla rete. I server stanno in /etc/ntp.conf (rootfs_overlay),
+# avviato da /etc/init.d/S49ntpd.
 CONFIG_NTPD=y
 CONFIG_FEATURE_NTPD_CONF=y

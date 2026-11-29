@@ -481,7 +481,7 @@ if [ "$DTB_NAME" = suniv-f1c200s-egare.dtb ]; then
 	fi
 
 	# --- 13b. EGARE: DHCP su eth0 e ntpd all'avvio ---------------------------
-	# Senza RTC l'ora riparte dal 1970: senza ntpd i certificati TLS risultano
+	# Senza RTC l'ora non e' mai giusta al boot: senza ntpd i certificati TLS risultano
 	# "not yet valid". /etc/network/interfaces lo scrive ifupdown-scripts da
 	# BR2_SYSTEM_DHCP; ntpd e' un applet BusyBox (busybox.fragment EGARE) e
 	# senza applet S49ntpd fallisce a ogni avvio senza che la build lo dica.
@@ -502,6 +502,27 @@ if [ "$DTB_NAME" = suniv-f1c200s-egare.dtb ]; then
 	grep -qE '^[[:space:]]*server[[:space:]]+[^[:space:]]' "$tgt/etc/ntp.conf" 2>/dev/null \
 		&& pass "rootfs: /etc/ntp.conf con almeno un server" \
 		|| fail "rootfs: /etc/ntp.conf assente o senza righe server"
+
+	# 13b, segue: l'ora salvata fra un avvio e l'altro (come fake-hwclock).
+	# S00fakeclock rimette l'ora salvata in /var/lib/fakeclock prima di ntpd;
+	# ntpd la risalva (-S) ogni 11 minuti. Senza il file iniziale (post-build)
+	# una board appena flashata parte dal 1970; se /var/lib finisse su /tmp
+	# (symlink nello skeleton) il file sparirebbe a ogni avvio, in silenzio.
+	[ -x "$tgt/etc/init.d/S00fakeclock" ] \
+		&& pass "rootfs: /etc/init.d/S00fakeclock" || fail "rootfs: manca /etc/init.d/S00fakeclock eseguibile"
+	fc="$(cat "$tgt/var/lib/fakeclock" 2>/dev/null)"
+	case "$fc" in
+		''|*[!0-9]*) fail "rootfs: /var/lib/fakeclock assente o non numerico (BR2_ROOTFS_POST_BUILD_SCRIPT EGARE)" ;;
+		*) [ "$fc" -gt 1767225600 ] \
+			&& pass "rootfs: /var/lib/fakeclock = $(date -u -d "@$fc" '+%F %T') UTC" \
+			|| fail "rootfs: /var/lib/fakeclock = $fc, prima del 2026" ;;
+	esac
+	[ -d "$tgt/var/lib" ] && [ ! -L "$tgt/var/lib" ] \
+		&& pass "rootfs: /var/lib su flash, non un symlink" \
+		|| fail "rootfs: /var/lib e' un symlink: l'ora salvata non sopravvive al riavvio"
+	grep -q -- '-S "\$FAKECLOCK"' "$tgt/etc/init.d/S49ntpd" 2>/dev/null \
+		&& pass "rootfs: ntpd salva l'ora con S00fakeclock (-S)" \
+		|| fail "rootfs: S49ntpd non passa -S S00fakeclock a ntpd: l'ora si salva solo allo spegnimento"
 
 	# --- 13c. EGARE: curl con TLS e certificati CA ---------------------------
 	# Due rotture silenziose: se OpenSSL sparisce dal defconfig, la choice

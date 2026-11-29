@@ -1,0 +1,70 @@
+#!/bin/sh
+#
+# Orologio "finto" per la EGARE, che non ha un RTC: come fake-hwclock di
+# Debian/Raspberry Pi OS. L'ora (secondi UTC dall'epoch) sta in
+# /var/lib/fakeclock, che e' su flash (non /var/lib/misc, che punta a /tmp).
+#
+#   start      al boot, prima di tutto il resto: porta l'orologio all'ora
+#              salvata, ma solo in avanti. Dopo un riavvio l'ora resta
+#              indietro del tempo passato da spenta, non torna al 1970.
+#   stop       allo spegnimento (rcK, prima di "umount -a -r"): salva.
+#   save       salva subito.
+#   step, stratum, periodic, unsync
+#              le azioni con cui ntpd di BusyBox chiama questo script
+#              (-S in S49ntpd): dopo ogni salto d'ora e ogni 11 minuti.
+#              Tutte salvano: anche senza sincronizzazione l'ora corrente
+#              non e' mai piu' indietro di quella salvata.
+#
+# Il primo valore lo scrive lo script post-build (board/egare-f1c200s/
+# post-build.sh): la data della build, cosi' anche una board appena
+# flashata non parte dal 1970.
+
+FILE="/var/lib/fakeclock"
+
+load() {
+	printf 'Restoring clock from %s: ' "$FILE"
+	saved="$(cat "$FILE" 2>/dev/null)"
+	case "$saved" in
+		''|*[!0-9]*)
+			echo "FAIL (missing or invalid)"
+			return 1;;
+	esac
+	now="$(date -u +%s)"
+	if [ "$saved" -gt "$now" ]; then
+		if ! date -u -s "@$saved" >/dev/null; then
+			echo "FAIL"
+			return 1
+		fi
+		echo "OK ($(date -u))"
+	else
+		echo "OK (clock already ahead)"
+	fi
+}
+
+# ntpd puo' lanciare "step" e "stratum" a pochi millisecondi l'uno
+# dall'altro: ogni istanza scrive il suo file temporaneo e lo rinomina, e
+# la rename sullo stesso filesystem e' atomica. Il primo sync fa arrivare
+# il contenuto in flash prima della rename, il secondo la rename stessa:
+# senza, un'interruzione di corrente su UBIFS puo' lasciare il file vuoto.
+save() {
+	tmp="$FILE.$$"
+	date -u +%s >"$tmp" && sync && mv -f "$tmp" "$FILE" && sync
+	status=$?
+	rm -f "$tmp"
+	return "$status"
+}
+
+case "$1" in
+	start)
+		load;;
+	stop)
+		printf 'Saving clock to %s: ' "$FILE"
+		if save; then echo "OK"; else echo "FAIL"; fi;;
+	save|step|stratum|periodic|unsync)
+		save;;
+	restart|reload)
+		;;
+	*)
+		echo "Usage: $0 {start|stop|save}"
+		exit 1
+esac

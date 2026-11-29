@@ -235,10 +235,24 @@ tabelle 2-3, 2-6) e con lo schema Mavis, dove lo stesso circuito funziona.
   al 1970 per minuti. Per questo un hook di `udhcpc`
   (`/usr/share/udhcpc/default.script.d/ntpd`) riavvia `ntpd` a ogni nuovo
   lease, se è già in esecuzione.
-* **Senza RTC**: il DT suniv non dichiara un RTC, `/dev/rtc0` non esiste e
-  l'ora riparte dal 1970 a ogni avvio. Il primo scarto (oltre 1 s) `ntpd` lo
-  corregge con un salto. Finché non è sincronizzata, TLS rifiuta i
-  certificati come "not yet valid".
+* **Senza RTC**: il DT suniv non dichiara un RTC (e il kernel 6.12 non ha un
+  driver RTC per suniv), `/dev/rtc0` non esiste. Al posto dell'RTC c'è
+  l'equivalente di `fake-hwclock` di Raspberry Pi OS:
+  `/etc/init.d/S00fakeclock` (`rootfs_overlay/`), primo script di `rcS`,
+  porta l'orologio all'ora salvata in `/var/lib/fakeclock` (secondi UTC,
+  su flash: `/var/lib` non è un symlink a `/tmp`, a differenza di
+  `/var/lib/misc`), solo in avanti. La salva allo spegnimento (`rcK`, prima
+  di `umount -a -r`) e la fa salvare a `ntpd` con `-S` (`S49ntpd`): dopo
+  ogni salto d'ora e ogni 11 minuti. Il valore iniziale lo scrive
+  `post-build.sh`: la data della build (`SOURCE_DATE_EPOCH` se la build è
+  riproducibile). Al boot l'ora è quindi indietro del tempo passato da
+  spenta (più, dopo un'interruzione di corrente, al massimo 11 minuti), mai
+  al 1970; il primo scarto (oltre 1 s) `ntpd` lo corregge con un salto.
+  Finché non è sincronizzata, TLS rifiuta solo i certificati emessi dopo
+  l'ultimo salvataggio ("not yet valid"). `make check` (sezione 13b)
+  controlla script, file iniziale, `/var/lib` su flash e `-S` in `S49ntpd`.
+  Sulla flash: un file di 11 byte ogni 11 minuti, circa 130 scritture al
+  giorno, che UBIFS distribuisce sui blocchi. **Da verificare su board.**
 * Il fuso è UTC (nessun `BR2_TARGET_TZ_INFO`).
 * **TLS**: OpenSSL 3 (`libssl.so.3`, `libcrypto.so.3`) con il binario
   `openssl`, i certificati CA di `ca-certificates` (bundle in
